@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import 'leaflet/dist/leaflet.css';
 import TrackerNavigation, { type TrackerSection } from './components/TrackerNavigation';
 import ExperiencesPanel from './components/ExperiencesPanel';
+import ScheduledPanel, { scheduledPlaces } from './components/ScheduledPanel';
 import GeneralPhotoUpload from './components/GeneralPhotoUpload';
 import PhotoLocationEditor from './components/PhotoLocationEditor';
 import { searchLocations, sortLocationsByDistance, locationDistanceMiles, type SearchPosition, type NominatimLocation } from './lib/locationSearch';
@@ -1765,7 +1766,7 @@ const App = () => {
   };
 
   const placeCategories = LOCATION_CATEGORIES;
-  const activeSection: TrackerSection = filter === 'Saved' ? 'Pins' : filter === 'Return' ? 'Would Return' : filter === 'Nearby' || filter === 'Trips' || filter === 'Diary' || filter === 'Experiences' ? filter : 'Places';
+  const activeSection: TrackerSection = filter === 'Saved' ? 'Pins' : filter === 'Return' ? 'Would Return' : filter === 'Nearby' || filter === 'Trips' || filter === 'Diary' || filter === 'Experiences' || filter === 'Scheduled' ? filter : 'Places';
   const isPlaceCollection = activeSection === 'Places' || activeSection === 'Nearby' || activeSection === 'Would Return';
   const browseAllTrackers = isPlaceCollection && allTrackers;
   const matchesSearch = (item: Parameters<typeof matchesCollectionSearch>[0]) => matchesCollectionSearch(item, listSearch);
@@ -1782,7 +1783,7 @@ const App = () => {
   const toDoCount = scopedItems.filter(item => item.status === 'To Do').length;
   const visitedCount = scopedItems.filter(item => item.status === 'Visited').length;
   const wouldReturnCount = scopedItems.filter(isWouldReturn).length;
-  const sectionCounts = { Experiences: experiences.organisers.length, Places: scopedItems.length, 'Would Return': wouldReturnCount, Trips: routes.filter(route => route.scope === activeScope).length, Diary: diaryEntries.filter(entry => entry.scope === activeScope || entry.placeType === 'general-photo').length, Pins: markers.filter(marker => marker.scope === activeScope).length };
+  const sectionCounts = { Scheduled: scheduledPlaces(places).filter(p => (p.eventEndDate || p.eventStartDate || '') >= format(new Date(), 'yyyy-MM-dd') && p.status !== 'Visited' && !/^Cancelled\b/i.test(p.notes || '')).length, Experiences: experiences.organisers.length, Places: scopedItems.length, 'Would Return': wouldReturnCount, Trips: routes.filter(route => route.scope === activeScope).length, Diary: diaryEntries.filter(entry => entry.scope === activeScope || entry.placeType === 'general-photo').length, Pins: markers.filter(marker => marker.scope === activeScope).length };
   const navigateSection = (section: TrackerSection) => {
     setFilter(section === 'Places' ? 'All' : section === 'Pins' ? 'Saved' : section === 'Would Return' ? 'Return' : section);
     setListSearch('');
@@ -2426,12 +2427,12 @@ const App = () => {
           <header className="tracker-topbar">
             <h1>{activeSection}</h1>
             <div className="topbar-actions">
-              {activeSection !== 'Experiences' && <label className="scope-picker"><MapPin size={16} /><SiteSelect aria-label="Tracker region" disabled={isSavingRoute} value={browseAllTrackers ? "all" : activeScope} onChange={event => { setAllTrackers(event.target.value === "all"); if (event.target.value !== "all") setActiveScope(event.target.value as ScopeName); setActiveRouteId(null); setMapTarget(null); setHoveredId(null); setSelectedMapId(null); setIsJourneyMode(false); setEditingRouteId(null); }} >{isPlaceCollection && <option value="all">All trackers</option>}{SCOPE_NAMES.map(scope => <option key={scope} value={scope}>{SCOPE_CONFIG[scope].label}</option>)}</SiteSelect></label>}
+              {activeSection !== 'Experiences' && activeSection !== 'Scheduled' && <label className="scope-picker"><MapPin size={16} /><SiteSelect aria-label="Tracker region" disabled={isSavingRoute} value={browseAllTrackers ? "all" : activeScope} onChange={event => { setAllTrackers(event.target.value === "all"); if (event.target.value !== "all") setActiveScope(event.target.value as ScopeName); setActiveRouteId(null); setMapTarget(null); setHoveredId(null); setSelectedMapId(null); setIsJourneyMode(false); setEditingRouteId(null); }} >{isPlaceCollection && <option value="all">All trackers</option>}{SCOPE_NAMES.map(scope => <option key={scope} value={scope}>{SCOPE_CONFIG[scope].label}</option>)}</SiteSelect></label>}
               <button type="button" className="mobile-utility icon-button" onClick={() => setIsDarkMode(current => !current)} aria-label={isDarkMode ? 'Use light mode' : 'Use dark mode'}>{isDarkMode ? <Sun size={18} /> : <Moon size={18} />}</button>
               {isOwner ? <button type="button" className="mobile-utility icon-button" onClick={() => setShowDebugPanel(true)} aria-label="Settings"><Settings size={18} /></button> : <button type="button" className="mobile-utility icon-button" onClick={() => { setIsAuthError(false); setShowSignIn(true); }} aria-label="Owner sign in"><LogIn size={18} /></button>}
             </div>
           </header>
-          {activeSection === 'Experiences' ? null : isPlaceCollection ? <CollectionToolbar
+          {activeSection === 'Experiences' || activeSection === 'Scheduled' ? null : isPlaceCollection ? <CollectionToolbar
             search={listSearch} onSearch={setListSearch} status={filter} onStatus={setFilter} favourites={activeSection === 'Would Return'}
             counts={{ all: scopedItems.length, todo: toDoCount, visited: visitedCount }}
             category={placeCategory} onCategory={setPlaceCategory} categories={placeCategories} categoryCounts={categoryCounts}
@@ -2460,7 +2461,7 @@ const App = () => {
           </>}
           <main className="tracker-main">
             {error && !detailItem && <div role="alert" className="tracker-error">{error}<button type="button" onClick={() => setError(null)} aria-label="Dismiss error"><X size={16} /></button></div>}
-            {activeSection === 'Experiences' ? <ExperiencesPanel data={experiences} password={appPassword} isOwner={isOwner} loading={isLoading} diaryEntries={diaryEntries} onChange={setExperiences} onDiary={id => { const entry = diaryEntries.find(d => d.id === id); if (entry) setActiveScope(entry.scope as ScopeName); navigateSection('Diary'); setView('list'); requestAnimationFrame(() => document.getElementById(`diary-entry-${id}`)?.scrollIntoView({ block: 'center' })); }} /> : <>
+            {activeSection === 'Scheduled' ? <ScheduledPanel places={places} loading={isLoading} isOwner={isOwner} onOpen={p => setDetailItemId('place:' + p.id)} onAdd={() => setShowAddPlace(true)} onUpdate={(p, updates) => updatePlace(p.id, updates)} /> : activeSection === 'Experiences' ? <ExperiencesPanel data={experiences} password={appPassword} isOwner={isOwner} loading={isLoading} diaryEntries={diaryEntries} onChange={setExperiences} onDiary={id => { const entry = diaryEntries.find(d => d.id === id); if (entry) setActiveScope(entry.scope as ScopeName); navigateSection('Diary'); setView('list'); requestAnimationFrame(() => document.getElementById(`diary-entry-${id}`)?.scrollIntoView({ block: 'center' })); }} /> : <>
             <div ref={listPanelRef} style={{ width: `${effectiveSidebarWidth}%` }} data-view={view} className={`collection-panel ${view === 'map' ? 'is-hidden' : ''}`}>
           {isLoading ? <div className="collection-empty" role="status"><Loader2 size={28} className="animate-spin" /><p>Loading your tracker…</p></div> : filter === 'Diary' ? (
             <section className="space-y-5">
