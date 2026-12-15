@@ -1,12 +1,13 @@
-import { MapPin, LocateFixed, Route, BookOpen, Bookmark, Settings, Moon, Sun, LogIn, LogOut, Sparkles, RotateCcw } from 'lucide-react';
+import { MapPin, LocateFixed, Route, BookOpen, Bookmark, Settings, Moon, Sun, LogIn, LogOut, Sparkles, RotateCcw, CalendarDays } from 'lucide-react';
 
-export type TrackerSection = 'Places' | 'Would Return' | 'Nearby' | 'Trips' | 'Diary' | 'Experiences' | 'Pins';
+export type TrackerSection = 'Places' | 'Would Return' | 'Nearby' | 'Trips' | 'Diary' | 'Experiences' | 'Scheduled' | 'Pins';
 
 const sections = [
   { name: 'Places', icon: MapPin },
   { name: 'Would Return', icon: RotateCcw },
   { name: 'Nearby', icon: LocateFixed },
   { name: 'Trips', icon: Route },
+  { name: 'Scheduled', icon: CalendarDays },
   { name: 'Diary', icon: BookOpen },
   { name: 'Experiences', icon: Sparkles },
   { name: 'Pins', icon: Bookmark },
